@@ -231,11 +231,11 @@ if __name__ == "__main__":
     print(f"Stored {client.count(COLLECTION_NAME).count} points in '{COLLECTION_NAME}'")
     question1 = "Blockchain là gì?"
     print(f"\nQuestion: {question1}\n")
-    print(ask(client=client, question=question1, k=3))
+    print(ask(client=client, question=question1, k=8))
     question2 = "Bitcoin dùng cơ chế đồng thuận gì?"
     print(f"\nQuestion: {question2}\n")
-    print(ask(client=client, question=question2, k=3))
+    print(ask(client=client, question=question2, k=8))
     question3 = "Trong luồng x402 trên C-Chain, bước nào tốn gas và trả bằng token gì?"
     print(f"\nQuestion: {question3}\n")
-    print(ask(client=client, question=question3, k=3))
+    print(ask(client=client, question=question3, k=8))
 
