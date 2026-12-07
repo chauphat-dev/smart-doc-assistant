@@ -353,3 +353,5 @@ pyrightconfig.json
 
 # App data (upload storage, Sprint 2)
 storage/
+# Personal progress tracker (local only)
+/progress.md
