@@ -45,5 +45,5 @@ AC-10-2: Xóa conversation
 AC-10-3: Tiếp tục chat
   GIVEN user đang xem conversation cũ
   WHEN user gõ message mới
-  THEN AI vẫn nhớ context của toàn bộ conversation đó
+  THEN AI nhớ context của N tin gần nhất trong conversation đó (D30)
 ```

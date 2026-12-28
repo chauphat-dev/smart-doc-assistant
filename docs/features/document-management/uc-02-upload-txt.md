@@ -27,7 +27,7 @@ Người dùng
 
 | Tình huống | Xử lý |
 |-----------|-------|
-| File encoding không phải UTF-8 | Status → ERROR, message "File không đọc được do encoding. Lưu lại với UTF-8 và thử lại." |
+| File encoding không phải UTF-8 | Trả `400` ngay lúc upload, message "File không đọc được do encoding. Lưu lại với UTF-8 và thử lại." |
 | File rỗng (0 bytes) | Báo lỗi "File trống, không có nội dung để xử lý." |
 | File > 20MB | Báo lỗi ngay phía client |
 
@@ -43,11 +43,11 @@ AC-02-1: Upload thành công
 
 AC-02-2: File rỗng
   GIVEN user upload file .txt không có nội dung
-  WHEN hệ thống xử lý
-  THEN status → ERROR với message phù hợp
+  WHEN user upload
+  THEN trả 400 với message phù hợp, không tạo document
 
 AC-02-3: Encoding sai
   GIVEN user upload file .txt không phải UTF-8
-  WHEN hệ thống đọc file
-  THEN status → ERROR với hướng dẫn cụ thể
+  WHEN user upload
+  THEN trả 400 với hướng dẫn cụ thể, không tạo document
 ```

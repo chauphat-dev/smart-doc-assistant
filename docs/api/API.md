@@ -1,11 +1,11 @@
 # Smart Doc Assistant — REST API
 
 > Source of truth: the controllers in `backend-api`. Interactive docs (springdoc): `http://localhost:8080/swagger-ui.html`.
-> Last verified against code: 2026-11-23 (branch `feature/rag-spike`).
+> Last verified: 2026-12-29, by calling the running app (`GET` endpoints, error cases). `DELETE` was checked against code and tests.
 
 - **Base URL:** `http://localhost:8080/api/v1`
 - **Format:** JSON (`application/json`). All timestamps are `LocalDateTime` (ISO-8601, no timezone, e.g. `2026-11-20T09:15:30.123456`).
-- **Auth:** none yet (planned: Spring Security + JWT, plan v5 S7-C).
+- **Auth:** none yet (planned: Spring Security + JWT, after `v0.1.0`).
 - **IDs:** UUID v4 strings.
 
 ## Implemented endpoints
@@ -28,9 +28,9 @@ List documents, newest first by default.
 |---|---|---|---|
 | `status` | enum `DocumentStatus` | — | `UPLOADING`, `PROCESSING`, `READY`, `ERROR`. Omitted = no filter |
 | `docType` | enum `DocumentType` | — | `PDF`, `TXT`, `NOTE`, `URL`. Omitted = no filter |
-| `page` | int | `0` | Zero-based |
-| `size` | int | `20` | Spring default; no max cap yet |
-| `sort` | `property,(asc\|desc)` | `createdAt,desc` | Repeatable. Property must be a field of the `Document` entity |
+| `page` | int | `0` | Zero-based. A non-numeric value is ignored and the default is used |
+| `size` | int | `10` | Capped at 2000 (Spring Data default). A non-numeric value is ignored and the default is used |
+| `sort` | `property,(asc\|desc)` | `createdAt,desc` | Repeatable. Property must be a field of the `Document` entity; an unknown one returns `500` (see Known limitations) |
 
 Filters combine with AND.
 
@@ -75,7 +75,7 @@ Clients should rely only on `content`, `totalElements`, `totalPages`, `number`, 
 
 | Status | When |
 |---|---|
-| `400` | `status` / `docType` is not a valid enum value, or `page` / `size` is not a number |
+| `400` | `status` / `docType` is not a valid enum value |
 
 ---
 
@@ -168,9 +168,11 @@ The entity's `filePath`, `contentType` and `sourceUrl` are intentionally not exp
 ### DocumentStatus lifecycle
 
 ```
-UPLOADING → PROCESSING → READY
-                  └────→ ERROR
+PROCESSING → READY
+    └──────→ ERROR
 ```
+
+The enum also contains `UPLOADING`, but no code sets it and the planned upload flow does not need it: the file is stored before the row is inserted as `PROCESSING`.
 
 ## Error format
 
@@ -178,7 +180,6 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 
 ```json
 {
-  "type": "about:blank",
   "title": "Resource Not Found",
   "status": 404,
   "detail": "Document not found with id: 3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90",
@@ -189,15 +190,16 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 
 | Status | `title` | Trigger |
 |---|---|---|
-| `400` | `Method Argument Type Mismatch` | Path/query value cannot be converted (bad UUID, bad enum, non-numeric page). `detail`: `Invalid value '<v>' for parameter '<name>'` |
+| `400` | `Method Argument Type Mismatch` | Path/query value cannot be converted (bad UUID, bad enum). `detail`: `Invalid value '<v>' for parameter '<name>'` |
 | `404` | `Resource Not Found` | Document does not exist |
 | `409` | `Resource Conflict` | Delete blocked while `PROCESSING` |
 
-`timestamp` is a UTC `Instant` (ends in `Z`), unlike the `LocalDateTime` fields above.
+`type` is left out of the body because it is always `about:blank`. `timestamp` is a UTC `Instant` (ends in `Z`), unlike the `LocalDateTime` fields above.
 
 ## Known limitations
 
-- `sort` is not validated. An unknown property is not handled by `GlobalExceptionHandler` and is likely to surface as a `500` rather than a `400` (not yet verified). `size` has no upper bound.
+- `sort` is not validated. An unknown property (`?sort=hacker`) returns `500` with Spring's default JSON error body, not `ProblemDetail`. Fix planned in S3-2.
+- Errors raised by the framework itself (for example `405 Method Not Allowed`) also use Spring's default JSON body, not `ProblemDetail`. Fix planned in S3-2.
 - Bean-validation errors (`MethodArgumentNotValidException`) have no handler yet; relevant once POST endpoints exist.
 - No create/upload endpoint yet, so documents can only be created by inserting rows directly.
 
@@ -207,10 +209,13 @@ From the use-case docs in `docs/features/`; paths and shapes may change.
 
 | Method | Path | Use case |
 |---|---|---|
-| POST | `/documents` | UC-01/02 upload PDF / TXT |
+| POST | `/documents` | UC-01/02 upload PDF / TXT → `202`, then poll `GET /documents/{id}` |
+| POST | `/documents/{id}/retry` | UC-06 re-ingest a document in `ERROR` (not decided yet) |
 | POST | `/documents/notes` | UC-04 add note |
 | POST | `/documents/{id}/generate` | UC-11–14 summarize, quiz, cheat sheet, flashcards |
 | GET | `/documents/{id}/contents` | Generated content for a document |
 | POST | `/conversations` | UC-08 create conversation |
-| GET | `/conversations` | UC-10 chat history |
+| GET | `/conversations` | UC-10 list conversations |
+| GET | `/conversations/{id}/messages` | UC-10 message history |
+| DELETE | `/conversations/{id}` | UC-10 delete a conversation, documents stay |
 | POST | `/conversations/{id}/messages` | UC-09 chat Q&A (streaming) |

@@ -9,7 +9,7 @@
 - Không đọc một lèo. Mỗi phần ghi rõ **dùng ở sprint nào** — đọc ngay trước khi làm sprint đó.
 - Snippet trong file là để *minh họa khái niệm*, không phải lời giải. Code của project em vẫn tự gõ.
 - Câu 🧠 trả lời 3–5 dòng vào `docs/learning-log.md`. Trả lời theo kiểu "nếu không làm thì vỡ chỗ nào?".
-- Ký hiệu: ✅ em đã dùng trong project · 🔜 có trong plan v5 · 🆕 chưa có trong plan.
+- Ký hiệu: ✅ em đã dùng trong project · 🔜 có trong plan v6 · 🆕 chưa có trong plan.
 
 ---
 

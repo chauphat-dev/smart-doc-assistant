@@ -2,7 +2,9 @@
 
 > **Viết cho:** em — sinh viên năm 2, mục tiêu intern Backend SWE (Axon, MoMo, Big Tech), muốn là "SWE + AI" và muốn biết đường đi nếu sau này chuyển hẳn sang AI/ML Engineer
 > **Ngày viết:** 2026-11-16 · **Giả định:** ~15 giờ/tuần cho project. Lịch của em khác thì dịch cả bảng, giữ nguyên thứ tự
-> **Liên quan:** `docs/plans/2026-11-16-implementation-plan-v5.md` · `backend-techstack.md` · `go-for-spring-developers.md`
+> **Cập nhật 2026-12-29:** ngày của project 1 (GĐ0) bên dưới đã cũ, lịch mới nằm trong plan đang dùng. Các giai đoạn sau chưa tính lại.
+>
+> **Liên quan:** `docs/plans/2026-11-26-implementation-plan-v6.md` · `backend-techstack.md` · `go-for-spring-developers.md`
 
 File này trả lời 4 câu: **các vai trò khác nhau thế nào · vì sao đi SWE trước · mỗi giai đoạn học gì và dừng ở đâu · muốn rẽ sang AI/ML thì còn thiếu gì**.
 
@@ -67,7 +69,7 @@ gantt
 
 ### GĐ0 — Bây giờ → 19/02/2027: Project 1 tới `v1.0.0`
 
-- **Làm:** theo plan v5. Docker (S6), PostgreSQL sâu (S3, S7), test + CI (S7-A), auth (S7-C).
+- **Làm:** theo plan. Docker (S6), PostgreSQL sâu (S3, S7), test + CI (S7-A), auth (S7-C).
 - **AI trong giai đoạn này:** L1 — chính là S2, S4, S5. Không học thêm gì ngoài project.
 - **Bằng chứng khi xong:** repo chạy bằng 1 lệnh, 5 ADR, số liệu p95, trả lời được 10 câu ở mục 8 của plan.
 
@@ -246,7 +248,7 @@ Danh sách này quan trọng ngang danh sách cần học. Với 15 giờ/tuần
 | 15/04/2027 | Project 2 chạy được Go + Postgres + Redis; bộ evals cho project 1 | Dùng phương án project 2 nhẹ hơn |
 | 31/05/2027 | Project 2 xong, có test tải | Bỏ Kafka khỏi phạm vi, giữ outbox + worker đọc bảng |
 | 31/08/2027 | Project 3; L2 xong; ~100 bài DSA; CV 1 trang | Ưu tiên DSA + CV trước project 3 |
-| Trước mùa phỏng vấn | 3 lần mock interview; trả lời trôi chảy 10 câu của plan v5 | — |
+| Trước mùa phỏng vấn | 3 lần mock interview; trả lời trôi chảy 10 câu ở mục 8 của plan v6 | — |
 | Sau intern đầu | Quyết định ở mục 6, ghi lý do | — |
 
 ---

@@ -1,6 +1,6 @@
 # Product Requirements Document — Smart Doc Assistant
 
-> **Version**: 1.1 | **Status**: Draft | **Last updated**: 2026-08-27
+> **Version**: 1.2 | **Status**: Draft | **Last updated**: 2026-12-29
 
 ---
 
@@ -38,7 +38,7 @@ Smart Doc Assistant là kho kiến thức cá nhân có AI. Người dùng quăn
 
 | Feature | Lý do không làm |
 |---------|----------------|
-| Multi-user / Authentication | Personal tool, 1 user |
+| Multi-user / Authentication **trong MVP** | MVP là personal tool, 1 user. Đăng nhập bằng JWT và tách tài liệu theo user làm ở S7-C, trước `v1.0.0` (D35) |
 | Video content (YouTube, MP4) | Cần Whisper transcription, quá phức tạp |
 | Mobile app | Web responsive là đủ |
 | OCR (scan ảnh thành text) | Phase sau nếu cần |
@@ -52,7 +52,7 @@ Những câu hỏi cần chốt trước khi implement:
 
 | ID | Câu hỏi | Impact |
 |----|---------|--------|
-| OQ-01 | Khi user hỏi ngoài tài liệu, AI có được dùng general knowledge không? | UX vs accuracy |
+| ~~OQ-01~~ | Khi user hỏi ngoài tài liệu, AI có được dùng general knowledge không? → **Đã chốt: không.** AI nói thẳng là không tìm thấy trong tài liệu (UC-09, AC-09-3) | UX vs accuracy |
 | OQ-02 | Có lưu generated content (quiz, cheat sheet) vào DB không? | Storage, UX |
 | OQ-03 | Web research agent dùng search tool nào? (Tavily, SerpAPI, hay scraping) | Cost, complexity |
 | OQ-04 | AI có auto-suggest tag sau khi ingest không? | UX |

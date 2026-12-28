@@ -1,57 +1,20 @@
 # Document Management — Tasks
 
-> **Status**: Placeholder — điền vào khi bắt đầu Sprint 1
+> **Cập nhật**: 2026-12-29. Bảng này nối từng use case với mã task trong plan.
 
----
-
-## Hướng dẫn dùng file này
-
-Mỗi UC trong feature này sẽ được chia thành các task nhỏ khi implement. Ghi vào đây để track tiến độ và không bỏ sót.
-
----
-
-## UC-01: Upload PDF
-
-- [ ] Tạo upload endpoint nhận multipart file
-- [ ] Validate kích thước và định dạng phía server
-- [ ] Lưu file vào storage
-- [ ] Lưu metadata vào DB với status UPLOADING
-- [ ] Gọi AI service để ingest (async)
-- [ ] Cập nhật status sau khi AI service trả về
-
-## UC-02: Upload TXT
-
-- [ ] Tái sử dụng upload endpoint từ UC-01
-- [ ] Xử lý đọc UTF-8, detect encoding sai
-
-## UC-03: Add URL
-
-- [ ] Tạo endpoint nhận URL
-- [ ] Crawl HTML, strip boilerplate
-- [ ] Extract title từ `<title>` tag
-- [ ] Lưu source_url vào metadata
-- [ ] Ingest nội dung như file thông thường
-
-## UC-04: Add Note
-
-- [ ] Tạo endpoint nhận plain text
-- [ ] Auto-generate title nếu không có
-- [ ] Ingest ngay (sync, không cần async vì không có file)
-
-## UC-05: View List
-
-- [ ] Endpoint GET danh sách documents với pagination
-- [ ] Filter theo loại, status
-- [ ] Frontend: auto-refresh status documents đang PROCESSING
-
-## UC-06: View Detail
-
-- [ ] Endpoint GET chi tiết 1 document
-- [ ] Trả về preview nội dung (500 ký tự đầu)
-
-## UC-07: Delete
-
-- [ ] Endpoint DELETE document
-- [ ] Xóa file khỏi storage
-- [ ] Xóa vectors khỏi Qdrant
-- [ ] Xóa record trong DB
+| UC | Phần | Trạng thái | Task |
+|---|---|---|---|
+| UC-01, UC-02 | Upload multipart + validate (rỗng, 20MB, loại file, nội dung thật) | ⬜ | S3-2 |
+| UC-01, UC-02 | Lưu file gốc trên disk, tên là UUID | ⬜ | S3-1 |
+| UC-01, UC-02 | Ingest nền, chuyển `PROCESSING` → `READY` / `ERROR` | ⬜ | S3-3, S4-1, S4-2 |
+| UC-03 | Thêm URL | ⬜ sau `v1.0.0` | Stretch B |
+| UC-04 | Thêm note | ⬜ tùy chọn | S3-4 |
+| UC-05 | `GET /documents`: phân trang, lọc theo loại và status | ✅ | S1-2 |
+| UC-05 | Giới hạn các cột được sắp xếp (`createdAt`, `title`) | ⬜ | S3-2 |
+| UC-05 | Giao diện tự cập nhật status | ⬜ | S6-1 |
+| UC-06 | `GET /documents/{id}` | ✅ | S1-1 |
+| UC-06 | Nút "Thử lại" cho document `ERROR` | ❓ chờ chốt | S4-4 |
+| UC-06 | Preview 300–500 ký tự | ⬜ backlog | — |
+| UC-07 | `DELETE /documents/{id}`: xóa record, 409 khi `PROCESSING` | ✅ | S1-3 |
+| UC-07 | Xóa nguyên tử, chống race với job nền | ⬜ | S3-3 |
+| UC-07 | Xóa file gốc và vectors trong Qdrant | ⬜ | S4-3 |
