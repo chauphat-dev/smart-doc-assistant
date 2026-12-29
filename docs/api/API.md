@@ -26,7 +26,7 @@ List documents, newest first by default.
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `status` | enum `DocumentStatus` | — | `UPLOADING`, `PROCESSING`, `READY`, `ERROR`. Omitted = no filter |
+| `status` | enum `DocumentStatus` | — | `PROCESSING`, `READY`, `ERROR`. Omitted = no filter |
 | `docType` | enum `DocumentType` | — | `PDF`, `TXT`, `NOTE`, `URL`. Omitted = no filter |
 | `page` | int | `0` | Zero-based. A non-numeric value is ignored and the default is used |
 | `size` | int | `10` | Capped at 2000 (Spring Data default). A non-numeric value is ignored and the default is used |
@@ -117,7 +117,7 @@ curl http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
 
 ### DELETE `/documents/{id}`
 
-Deletes the document. Dependent rows (chunks, generated content, conversation links) are removed by the DB foreign keys' `ON DELETE CASCADE`.
+Deletes the document. Dependent rows (generated content, conversation links) are removed by the DB foreign keys' `ON DELETE CASCADE`.
 
 **Request**
 
@@ -135,7 +135,7 @@ curl -X DELETE http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d
 | `404` | No document with that id |
 | `409` | Document is in `PROCESSING` status (being ingested) — retry after it reaches `READY` or `ERROR` |
 
-Deleting a document in `UPLOADING`, `READY` or `ERROR` status is allowed.
+Deleting a document in `READY` or `ERROR` status is allowed.
 
 ---
 
@@ -163,7 +163,7 @@ All fields of `DocumentSummary`, plus:
 |---|---|---|
 | `errorMessage` | string \| null | Set when `status = ERROR` |
 
-The entity's `filePath`, `contentType` and `sourceUrl` are intentionally not exposed.
+The entity's `storageKey`, `contentType` and `sourceUrl` are intentionally not exposed.
 
 ### DocumentStatus lifecycle
 
@@ -172,7 +172,7 @@ PROCESSING → READY
     └──────→ ERROR
 ```
 
-The enum also contains `UPLOADING`, but no code sets it and the planned upload flow does not need it: the file is stored before the row is inserted as `PROCESSING`.
+There is no "uploading" status: the file is stored before the row is inserted as `PROCESSING`.
 
 ## Error format
 

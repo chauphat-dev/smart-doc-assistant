@@ -31,7 +31,7 @@ public class Document {
     @Column(nullable = false)
     private String fileName;
     @Column(nullable = false)
-    private String filePath;
+    private String storageKey;
 
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
@@ -76,15 +76,6 @@ public class Document {
     }
 
 
-
-    @Builder.Default
-    @OneToMany(
-            mappedBy = "document",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true
-    )
-    @ToString.Exclude
-    private List<DocumentChunk> chunks= new ArrayList<>();
 
     @Builder.Default
     @ManyToMany(mappedBy = "documents")
