@@ -19,6 +19,11 @@ spring:
       hibernate:
         format_sql: true
 
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB # the file plus title and multipart headers
+
 # Cấu hình đường dẫn giao diện Swagger UI
 springdoc:
   swagger-ui:

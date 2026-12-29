@@ -8,6 +8,7 @@ import com.smartdoc.api.modules.document.records.DocumentSummary;
 import com.smartdoc.api.modules.document.repositories.DocumentRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
@@ -16,6 +17,9 @@ public interface DocumentService {
     //Core CRUD
     DocumentResponse findById(UUID id);
     void deleteById(UUID id);
+
+    DocumentResponse upload(MultipartFile file, String title);
+
 
     Page<DocumentSummary> findAllByStatusAndType(DocumentType documentType, DocumentStatus documentStatus, Pageable pageable);
 
