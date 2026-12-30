@@ -1,7 +1,7 @@
 # Smart Doc Assistant — REST API
 
 > Source of truth: the controllers in `backend-api`. Interactive docs (springdoc): `http://localhost:8080/swagger-ui.html`.
-> Last verified: 2026-12-29, by calling the running app (`GET` endpoints, error cases). `DELETE` was checked against code and tests.
+> Last verified: 2026-12-30, by calling the running app (`GET`, `POST` upload, error cases). `DELETE` was checked against code and tests.
 
 - **Base URL:** `http://localhost:8080/api/v1`
 - **Format:** JSON (`application/json`). All timestamps are `LocalDateTime` (ISO-8601, no timezone, e.g. `2026-11-20T09:15:30.123456`).
@@ -14,6 +14,7 @@
 |---|---|---|---|
 | GET | `/documents` | `200` | Paged list, filter by `status` / `docType` |
 | GET | `/documents/{id}` | `200` | Document detail |
+| POST | `/documents` | `202` | Upload a PDF / TXT file |
 | DELETE | `/documents/{id}` | `204` | Delete a document |
 
 ---
@@ -30,7 +31,7 @@ List documents, newest first by default.
 | `docType` | enum `DocumentType` | — | `PDF`, `TXT`, `NOTE`, `URL`. Omitted = no filter |
 | `page` | int | `0` | Zero-based. A non-numeric value is ignored and the default is used |
 | `size` | int | `10` | Capped at 2000 (Spring Data default). A non-numeric value is ignored and the default is used |
-| `sort` | `property,(asc\|desc)` | `createdAt,desc` | Repeatable. Property must be a field of the `Document` entity; an unknown one returns `500` (see Known limitations) |
+| `sort` | `property,(asc\|desc)` | `createdAt,desc` | Repeatable. Property must be `createdAt` or `title`; anything else returns `400` |
 
 Filters combine with AND.
 
@@ -76,6 +77,7 @@ Clients should rely only on `content`, `totalElements`, `totalPages`, `number`, 
 | Status | When |
 |---|---|
 | `400` | `status` / `docType` is not a valid enum value |
+| `400` | `sort` uses a property other than `createdAt` or `title` |
 
 ---
 
@@ -112,6 +114,56 @@ curl http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
 |---|---|
 | `400` | `id` is not a valid UUID |
 | `404` | No document with that id |
+
+---
+
+### POST `/documents`
+
+Uploads a file. The response comes back before the file is ingested, so the status is `PROCESSING`; poll `GET /documents/{id}` for the result. Ingestion itself is not implemented yet (S3-3), so for now a document stays in `PROCESSING`.
+
+**Form fields** (`multipart/form-data`)
+
+| Name | Required | Notes |
+|---|---|---|
+| `file` | yes | `.pdf` or `.txt`, not empty, at most 20MB. File name at most 255 characters |
+| `title` | no | At most 255 characters. Missing or blank = the file name is used |
+
+The type is decided by the extension and the content (a PDF must start with `%PDF-`, a TXT must be UTF-8 without NUL characters). The part's `Content-Type` is ignored.
+
+**Request**
+
+```bash
+curl -i -F file=@report.pdf -F 'title=Báo cáo tài chính Q3' http://localhost:8080/api/v1/documents
+```
+
+**Response `202 Accepted`** — `DocumentResponse`, with a `Location` header pointing to the new document:
+
+```
+Location: http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
+```
+
+```json
+{
+  "id": "3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90",
+  "title": "Báo cáo tài chính Q3",
+  "fileName": "report.pdf",
+  "docType": "PDF",
+  "fileSize": 1048576,
+  "status": "PROCESSING",
+  "chunkCount": 0,
+  "errorMessage": null,
+  "createdAt": "2026-12-30T09:15:30.123456",
+  "updatedAt": "2026-12-30T09:15:30.123456"
+}
+```
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `400` | `file` is missing or empty, its type is not supported, its content does not match its type, or a name is too long |
+| `413` | The file is larger than 20MB |
+| `415` | The request is not `multipart/form-data` |
 
 ---
 
@@ -191,17 +243,17 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 | Status | `title` | Trigger |
 |---|---|---|
 | `400` | `Method Argument Type Mismatch` | Path/query value cannot be converted (bad UUID, bad enum). `detail`: `Invalid value '<v>' for parameter '<name>'` |
+| `400` | `Bad Request` | The request breaks an API rule, e.g. an invalid upload or sorting by a field that is not allowed. `detail` says which |
 | `404` | `Resource Not Found` | Document does not exist |
 | `409` | `Resource Conflict` | Delete blocked while `PROCESSING` |
+| other `4xx` | HTTP reason phrase, e.g. `Method Not Allowed` | Raised by Spring itself (missing form part, unsupported method, file too large, unsupported media type, unknown path) |
 
 `type` is left out of the body because it is always `about:blank`. `timestamp` is a UTC `Instant` (ends in `Z`), unlike the `LocalDateTime` fields above.
 
 ## Known limitations
 
-- `sort` is not validated. An unknown property (`?sort=hacker`) returns `500` with Spring's default JSON error body, not `ProblemDetail`. Fix planned in S3-2.
-- Errors raised by the framework itself (for example `405 Method Not Allowed`) also use Spring's default JSON body, not `ProblemDetail`. Fix planned in S3-2.
-- Bean-validation errors (`MethodArgumentNotValidException`) have no handler yet; relevant once POST endpoints exist.
-- No create/upload endpoint yet, so documents can only be created by inserting rows directly.
+- Bean-validation errors (`MethodArgumentNotValidException`) return a generic `ProblemDetail` that does not list the invalid fields; relevant once endpoints with a JSON body exist.
+- Uploaded documents stay in `PROCESSING`, and so cannot be deleted, until the ingest pipeline exists (S3-3).
 
 ## Planned endpoints (not implemented)
 
@@ -209,7 +261,6 @@ From the use-case docs in `docs/features/`; paths and shapes may change.
 
 | Method | Path | Use case |
 |---|---|---|
-| POST | `/documents` | UC-01/02 upload PDF / TXT → `202`, then poll `GET /documents/{id}` |
 | POST | `/documents/{id}/retry` | UC-06 re-ingest a document in `ERROR` (not decided yet) |
 | POST | `/documents/notes` | UC-04 add note |
 | POST | `/documents/{id}/generate` | UC-11–14 summarize, quiz, cheat sheet, flashcards |
