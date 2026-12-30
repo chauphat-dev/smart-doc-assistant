@@ -1,9 +1,11 @@
 package com.smartdoc.api.modules.document;
 
+import com.smartdoc.api.TestcontainersConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.servlet.multipart.max-file-size=1KB",
                 "spring.servlet.multipart.max-request-size=10KB"
         })
+@Import(TestcontainersConfiguration.class)
 class UploadSizeLimitTest {
 
     @LocalServerPort

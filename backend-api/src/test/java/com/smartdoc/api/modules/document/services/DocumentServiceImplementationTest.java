@@ -32,7 +32,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mock.web.MockMultipartFile;
 
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
@@ -59,79 +58,34 @@ public class DocumentServiceImplementationTest {
     private DocumentServiceImplementation documentServiceImplementation;
 
     @Test
-    @DisplayName("S1: Should throw ConflictException and never delete when document status is PROCESSING")
-    void deleteById_whenDocumentIsProcessing_throwsConflictExceptionAndNeverDeletes() {
-        // 1. ARRANGE
+    @DisplayName("S1: Should throw ConflictException when nothing was deleted but the document exists")
+    void deleteById_whenDocumentIsProcessing_throwsConflictException() {
         UUID documentId = UUID.randomUUID();
-        Document document = new Document();
-        document.setId(documentId);
-        document.setStatus(DocumentStatus.PROCESSING);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(0);
+        when(documentRepository.existsById(documentId)).thenReturn(true);
 
-        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
-
-
-        // 2. ACT
         Assertions.assertThrows(ConflictException.class, () -> documentServiceImplementation.deleteById(documentId));
-
-        //3. ASSERT
-
-        verify(documentRepository,never()).delete(any(Document.class));
-        verify(documentRepository,never()).deleteById(any());
     }
 
     @Test
-    @DisplayName("S2: Should throw NotFoundException and repository delete is never called")
+    @DisplayName("S2: Should throw NotFoundException when nothing was deleted and the document does not exist")
     void deleteById_whenDocumentIsNotFound_throwsNotFoundException() {
-        // 1. ARRANGE
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.findById(documentId)).thenReturn(Optional.empty());
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(0);
+        when(documentRepository.existsById(documentId)).thenReturn(false);
 
-        //2. ACT
         Assertions.assertThrows(NotFoundException.class, () -> documentServiceImplementation.deleteById(documentId));
-
-        //3. ASSERT
-        verify(documentRepository,never()).delete(any(Document.class));
-        verify(documentRepository,never()).deleteById(any());
     }
 
-
     @Test
-    @DisplayName("S3: Should not throw any exception and delete document with READY status")
-    void deleteById_whenDocumentIsReady_deletesSuccessfully() {
-        // 1. ARRANGE
+    @DisplayName("S3: Should finish without a second query when the document was deleted")
+    void deleteById_whenDocumentIsDeleted_doesNotQueryAgain() {
         UUID documentId = UUID.randomUUID();
-        Document document = new Document();
-        document.setId(documentId);
-        document.setStatus(DocumentStatus.READY);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(1);
 
-        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
-
-        // 2. ACT
         Assertions.assertDoesNotThrow(() -> documentServiceImplementation.deleteById(documentId));
 
-        //3. ASSERT
-        verify(documentRepository).delete(document);
-
-    }
-
-
-    @Test
-    @DisplayName("S4: Should not throw any exception and delete document with ERROR status")
-    void deleteById_whenDocumentIsError_deletesSuccessfully() {
-        // 1. ARRANGE
-        UUID documentId = UUID.randomUUID();
-        Document document = new Document();
-        document.setId(documentId);
-        document.setStatus(DocumentStatus.ERROR);
-
-        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
-
-        // 2. ACT
-        Assertions.assertDoesNotThrow(() -> documentServiceImplementation.deleteById(documentId));
-
-        //3. ASSERT
-        verify(documentRepository).delete(document);
-
+        verify(documentRepository, never()).existsById(any());
     }
 
     @ParameterizedTest

@@ -69,12 +69,14 @@ public class DocumentServiceImplementation implements DocumentService {
     @Transactional
     @Override
     public void deleteById(UUID id) {
-        var document = documentRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Document not found with id: " + id));
-        if (document.getStatus() == DocumentStatus.PROCESSING) {
+        // Check and delete in one statement, so the status cannot change in between.
+        if (documentRepository.deleteIfNotProcessing(id) == 1) {
+            return;
+        }
+        if (documentRepository.existsById(id)) {
             throw new ConflictException("Cannot delete document with PROCESSING status");
         }
-        documentRepository.delete(document);
+        throw new NotFoundException("Document not found with id: " + id);
     }
 
     private static void validateSort(Sort sort) {
