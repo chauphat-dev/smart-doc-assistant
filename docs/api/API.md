@@ -119,7 +119,7 @@ curl http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
 
 ### POST `/documents`
 
-Uploads a file. The response comes back before the file is ingested, so the status is `PROCESSING`; poll `GET /documents/{id}` for the result. Ingestion itself is not implemented yet (S3-3), so for now a document stays in `PROCESSING`.
+Uploads a file. The response comes back before the file is ingested, so the status is `PROCESSING`; poll `GET /documents/{id}` until it is `READY` or `ERROR`. If the ingest queue is full, the upload still returns `202`, but the document is already `ERROR` when you poll it.
 
 **Form fields** (`multipart/form-data`)
 
@@ -213,7 +213,7 @@ All fields of `DocumentSummary`, plus:
 
 | Field | Type | Notes |
 |---|---|---|
-| `errorMessage` | string \| null | Set when `status = ERROR` |
+| `errorMessage` | string \| null | Set when `status = ERROR`. Either the reason the file cannot be processed, or one of: `AI service is temporarily unavailable`, `Server is busy, please upload again later`, `Unexpected error while processing the document` |
 
 The entity's `storageKey`, `contentType` and `sourceUrl` are intentionally not exposed.
 
@@ -253,7 +253,8 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 ## Known limitations
 
 - Bean-validation errors (`MethodArgumentNotValidException`) return a generic `ProblemDetail` that does not list the invalid fields; relevant once endpoints with a JSON body exist.
-- Uploaded documents stay in `PROCESSING`, and so cannot be deleted, until the ingest pipeline exists (S3-3).
+- Ingestion is a stub until the Python service exists (S4): every document becomes `READY` with `chunkCount` 3, whatever it contains.
+- Queued ingests are kept in memory. If the app stops, unfinished documents stay in `PROCESSING`, and so cannot be deleted, until a watchdog exists (S7-B).
 
 ## Planned endpoints (not implemented)
 

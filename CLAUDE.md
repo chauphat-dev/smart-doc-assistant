@@ -20,9 +20,9 @@ Chỉ để xem lịch sử, **không làm theo**: `implementation_plan.md`, `se
 
 ```bash
 cd docker && docker compose up -d                          # Postgres 18 + Qdrant
-cd backend-api && ./mvnw clean test                        # toàn bộ test, cần Postgres đang chạy
+cd backend-api && ./mvnw clean test                        # toàn bộ test, cần Docker đang chạy (Testcontainers)
 cd backend-api && ./mvnw test -Dtest=DocumentControllerTest  # một class
-cd backend-api && ./mvnw spring-boot:run                   # Swagger: localhost:8080/swagger-ui.html
+cd backend-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=stub  # Swagger: localhost:8080/swagger-ui.html; cần stub tới S4-2
 ```
 
 **Quy tắc khi làm task:**

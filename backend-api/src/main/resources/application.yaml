@@ -32,3 +32,6 @@ springdoc:
 app:
   storage:
     root: ${STORAGE_ROOT:storage}
+  ingest:
+    threads: 2
+    queue-capacity: 50

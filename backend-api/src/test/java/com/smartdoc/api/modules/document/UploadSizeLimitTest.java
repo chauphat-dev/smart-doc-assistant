@@ -10,6 +10,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.servlet.multipart.max-request-size=10KB"
         })
 @Import(TestcontainersConfiguration.class)
+@ActiveProfiles("stub")
 class UploadSizeLimitTest {
 
     @LocalServerPort
