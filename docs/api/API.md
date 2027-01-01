@@ -15,6 +15,7 @@
 | GET | `/documents` | `200` | Paged list, filter by `status` / `docType` |
 | GET | `/documents/{id}` | `200` | Document detail |
 | POST | `/documents` | `202` | Upload a PDF / TXT file |
+| POST | `/documents/{id}/retry` | `202` | Ingest a document in `ERROR` again |
 | DELETE | `/documents/{id}` | `204` | Delete a document |
 
 ---
@@ -167,6 +168,30 @@ Location: http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7
 
 ---
 
+### POST `/documents/{id}/retry`
+
+Ingests a document in `ERROR` again, from the file that is already stored. No body. As with an upload, poll `GET /documents/{id}` for the result.
+
+**Request**
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90/retry
+```
+
+**Response `202 Accepted`** — `DocumentResponse` with `status` = `PROCESSING` and `errorMessage` = `null`, and a `Location` header pointing to the document.
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `400` | `id` is not a valid UUID |
+| `404` | No document with that id |
+| `409` | Document is in `PROCESSING` or `READY` status. Of two retries at the same time, one gets `202` and the other `409` |
+
+A file that cannot be read (e.g. a password-protected PDF) can be retried too, but it ends in the same `ERROR`.
+
+---
+
 ### DELETE `/documents/{id}`
 
 Deletes the document. Dependent rows (generated content, conversation links) are removed by the DB foreign keys' `ON DELETE CASCADE`.
@@ -177,7 +202,7 @@ Deletes the document. Dependent rows (generated content, conversation links) are
 curl -X DELETE http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
 ```
 
-**Response `204 No Content`** — empty body.
+**Response `204 No Content`** — empty body. The document is gone from the API at this point. Its vectors and its stored file are removed right after, in the background; the client does not have to wait or call anything else.
 
 **Errors**
 
@@ -213,7 +238,7 @@ All fields of `DocumentSummary`, plus:
 
 | Field | Type | Notes |
 |---|---|---|
-| `errorMessage` | string \| null | Set when `status = ERROR`. Either the reason the file cannot be processed, or one of: `AI service is temporarily unavailable`, `Server is busy, please upload again later`, `Unexpected error while processing the document` |
+| `errorMessage` | string \| null | Set when `status = ERROR`. Either the reason the file cannot be processed, or one of: `AI service is temporarily unavailable`, `Server is busy, please try again later`, `Unexpected error while processing the document` |
 
 The entity's `storageKey`, `contentType` and `sourceUrl` are intentionally not exposed.
 
@@ -222,6 +247,7 @@ The entity's `storageKey`, `contentType` and `sourceUrl` are intentionally not e
 ```
 PROCESSING → READY
     └──────→ ERROR
+ERROR → PROCESSING   (retry)
 ```
 
 There is no "uploading" status: the file is stored before the row is inserted as `PROCESSING`.
@@ -245,7 +271,7 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 | `400` | `Method Argument Type Mismatch` | Path/query value cannot be converted (bad UUID, bad enum). `detail`: `Invalid value '<v>' for parameter '<name>'` |
 | `400` | `Bad Request` | The request breaks an API rule, e.g. an invalid upload or sorting by a field that is not allowed. `detail` says which |
 | `404` | `Resource Not Found` | Document does not exist |
-| `409` | `Resource Conflict` | Delete blocked while `PROCESSING` |
+| `409` | `Resource Conflict` | Delete blocked while `PROCESSING`, or retry of a document that is not in `ERROR` |
 | other `4xx` | HTTP reason phrase, e.g. `Method Not Allowed` | Raised by Spring itself (missing form part, unsupported method, file too large, unsupported media type, unknown path) |
 
 `type` is left out of the body because it is always `about:blank`. `timestamp` is a UTC `Instant` (ends in `Z`), unlike the `LocalDateTime` fields above.
@@ -253,8 +279,9 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 ## Known limitations
 
 - Bean-validation errors (`MethodArgumentNotValidException`) return a generic `ProblemDetail` that does not list the invalid fields; relevant once endpoints with a JSON body exist.
-- Ingestion is a stub until the Python service exists (S4): every document becomes `READY` with `chunkCount` 3, whatever it contains.
+- With the `stub` profile, no AI service is called: every document becomes `READY` with `chunkCount` 3, whatever it contains.
 - Queued ingests are kept in memory. If the app stops, unfinished documents stay in `PROCESSING`, and so cannot be deleted, until a watchdog exists (S7-B).
+- Cleanup after a delete is tried once. If the AI service is down or the app stops at that moment, the vectors or the file stay behind. No endpoint exposes them, and a failed attempt is logged.
 
 ## Planned endpoints (not implemented)
 
@@ -262,7 +289,6 @@ From the use-case docs in `docs/features/`; paths and shapes may change.
 
 | Method | Path | Use case |
 |---|---|---|
-| POST | `/documents/{id}/retry` | UC-06 re-ingest a document in `ERROR` (not decided yet) |
 | POST | `/documents/notes` | UC-04 add note |
 | POST | `/documents/{id}/generate` | UC-11–14 summarize, quiz, cheat sheet, flashcards |
 | GET | `/documents/{id}/contents` | Generated content for a document |

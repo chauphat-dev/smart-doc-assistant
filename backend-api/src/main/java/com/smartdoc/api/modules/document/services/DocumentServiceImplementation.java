@@ -6,6 +6,7 @@ import com.smartdoc.api.common.exceptions.NotFoundException;
 import com.smartdoc.api.modules.document.entities.Document;
 import com.smartdoc.api.modules.document.enums.DocumentStatus;
 import com.smartdoc.api.modules.document.enums.DocumentType;
+import com.smartdoc.api.modules.document.events.DocumentDeletedEvent;
 import com.smartdoc.api.modules.document.events.DocumentUploadedEvent;
 import com.smartdoc.api.modules.document.mappers.DocumentMapper;
 import com.smartdoc.api.modules.document.records.DocumentResponse;
@@ -27,7 +28,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -70,9 +73,12 @@ public class DocumentServiceImplementation implements DocumentService {
     @Override
     public void deleteById(UUID id) {
         // Check and delete in one statement, so the status cannot change in between.
-        if (documentRepository.deleteIfNotProcessing(id) == 1) {
+        Optional<String> storageKey= documentRepository.deleteIfNotProcessing(id);
+        if (storageKey.isPresent()) {
+            publisher.publishEvent(new DocumentDeletedEvent(id,storageKey.get()));
             return;
         }
+
         if (documentRepository.existsById(id)) {
             throw new ConflictException("Cannot delete document with PROCESSING status");
         }
@@ -107,6 +113,23 @@ public class DocumentServiceImplementation implements DocumentService {
                 .build());
 
         publisher.publishEvent(new DocumentUploadedEvent(document.getId(), storageKey, type, fileName));
+        return documentMapper.toDocumentResponse(document);
+    }
+
+    @Transactional
+    @Override
+    public DocumentResponse retry(UUID id) {
+        // Update before reading, so the document below is loaded with its new status.
+        if (documentRepository.markProcessing(id, LocalDateTime.now()) == 0) {
+            if (documentRepository.existsById(id)) {
+                throw new ConflictException("Only a document with ERROR status can be retried");
+            }
+            throw new NotFoundException("Document not found with id: " + id);
+        }
+
+        Document document = documentRepository.findById(id).orElseThrow();
+        publisher.publishEvent(new DocumentUploadedEvent(
+                id, document.getStorageKey(), document.getDocType(), document.getFileName()));
         return documentMapper.toDocumentResponse(document);
     }
 

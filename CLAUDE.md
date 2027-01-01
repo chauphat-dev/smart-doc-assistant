@@ -10,11 +10,11 @@
 **Đọc theo thứ tự:**
 1. `docs/plans/2026-12-29-implementation-plan-v7.md`: hiện trạng, lịch, task kèm file, test, bẫy và DoD. **File này chỉ có trên máy, không commit.** Không thấy nó (ví dụ đang ở worktree riêng) thì đọc ở checkout chính, là dòng đầu của `git worktree list`.
 2. `docs/plans/2026-11-26-implementation-plan-v6.md`: **chỉ mở mục cần** (tìm theo mã `D23`, `S3-3`…). Đây là nguồn cho lý do thiết kế và diagram.
-3. `docs/api/API.md`: endpoint đang có. `ai-service/spike/NOTES.md`: số liệu RAG và contract D15–D17.
+3. `docs/api/API.md`: endpoint đang có. `ai-service/NOTES.md`: số liệu RAG và contract D15–D17.
 
 Chỉ để xem lịch sử, **không làm theo**: `implementation_plan.md`, `senior_mentorship_plan.md`, plan v3–v5.
 
-**Kiến trúc:** `backend-api/` (Java 25, Spring Boot 4.1.1, port 8080) → `ai-service/` (Python FastAPI, port 8000, chưa có, mới có `spike/`) → Qdrant. Java giữ metadata trong PostgreSQL và file gốc trên disk. Client không bao giờ gọi thẳng Python.
+**Kiến trúc:** `backend-api/` (Java 25, Spring Boot 4.1.1, port 8080) → `ai-service/` (Python FastAPI, port 8000) → Qdrant. Java giữ metadata trong PostgreSQL và file gốc trên disk. Client không bao giờ gọi thẳng Python.
 
 **Lệnh:**
 
@@ -22,7 +22,10 @@ Chỉ để xem lịch sử, **không làm theo**: `implementation_plan.md`, `se
 cd docker && docker compose up -d                          # Postgres 18 + Qdrant
 cd backend-api && ./mvnw clean test                        # toàn bộ test, cần Docker đang chạy (Testcontainers)
 cd backend-api && ./mvnw test -Dtest=DocumentControllerTest  # một class
-cd backend-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=stub  # Swagger: localhost:8080/swagger-ui.html; cần stub tới S4-2
+cd ai-service && .venv/bin/python -m pytest                # test Python, không cần mạng
+cd ai-service && .venv/bin/uvicorn app.main:app --port 8000  # cần Qdrant và ai-service/.env (mẫu: .env.example)
+cd backend-api && ./mvnw spring-boot:run                   # Swagger: localhost:8080/swagger-ui.html; cần ai-service đang chạy để ingest
+cd backend-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=stub  # không cần Python: document nào cũng READY với 3 chunk
 ```
 
 **Quy tắc khi làm task:**

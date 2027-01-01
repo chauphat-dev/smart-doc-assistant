@@ -7,6 +7,7 @@ import com.smartdoc.api.common.exceptions.NotFoundException;
 import com.smartdoc.api.modules.document.entities.Document;
 import com.smartdoc.api.modules.document.enums.DocumentStatus;
 import com.smartdoc.api.modules.document.enums.DocumentType;
+import com.smartdoc.api.modules.document.events.DocumentDeletedEvent;
 import com.smartdoc.api.modules.document.events.DocumentUploadedEvent;
 import com.smartdoc.api.modules.document.mappers.DocumentMapper;
 import com.smartdoc.api.modules.document.repositories.DocumentRepository;
@@ -32,6 +33,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
@@ -61,30 +63,35 @@ public class DocumentServiceImplementationTest {
     @DisplayName("S1: Should throw ConflictException when nothing was deleted but the document exists")
     void deleteById_whenDocumentIsProcessing_throwsConflictException() {
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(0);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(Optional.empty());
         when(documentRepository.existsById(documentId)).thenReturn(true);
 
         Assertions.assertThrows(ConflictException.class, () -> documentServiceImplementation.deleteById(documentId));
+
+        verifyNoInteractions(publisher);
     }
 
     @Test
     @DisplayName("S2: Should throw NotFoundException when nothing was deleted and the document does not exist")
     void deleteById_whenDocumentIsNotFound_throwsNotFoundException() {
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(0);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(Optional.empty());
         when(documentRepository.existsById(documentId)).thenReturn(false);
 
         Assertions.assertThrows(NotFoundException.class, () -> documentServiceImplementation.deleteById(documentId));
+
+        verifyNoInteractions(publisher);
     }
 
     @Test
-    @DisplayName("S3: Should finish without a second query when the document was deleted")
-    void deleteById_whenDocumentIsDeleted_doesNotQueryAgain() {
+    @DisplayName("S3: Should publish the event without a second query when the document was deleted")
+    void deleteById_whenDocumentIsDeleted_publishesEvent() {
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(1);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(Optional.of("storage-key"));
 
-        Assertions.assertDoesNotThrow(() -> documentServiceImplementation.deleteById(documentId));
+        documentServiceImplementation.deleteById(documentId);
 
+        verify(publisher).publishEvent(new DocumentDeletedEvent(documentId, "storage-key"));
         verify(documentRepository, never()).existsById(any());
     }
 
@@ -164,6 +171,48 @@ public class DocumentServiceImplementationTest {
         ArgumentCaptor<Document> document = ArgumentCaptor.forClass(Document.class);
         verify(documentRepository).saveAndFlush(document.capture());
         Assertions.assertEquals("report.pdf", document.getValue().getTitle());
+    }
+
+    @Test
+    @DisplayName("S10: Should set PROCESSING first, then read the document, then publish the event")
+    void retry_whenDocumentIsInError_updatesReadsAndPublishesInOrder() {
+        UUID documentId = UUID.randomUUID();
+        Document document = Document.builder()
+                .id(documentId).fileName("report.pdf").storageKey("storage-key").docType(DocumentType.PDF).build();
+        when(documentRepository.markProcessing(eq(documentId), any())).thenReturn(1);
+        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
+
+        documentServiceImplementation.retry(documentId);
+
+        InOrder inOrder = inOrder(documentRepository, publisher);
+        inOrder.verify(documentRepository).markProcessing(eq(documentId), any());
+        inOrder.verify(documentRepository).findById(documentId);
+        inOrder.verify(publisher).publishEvent(
+                new DocumentUploadedEvent(documentId, "storage-key", DocumentType.PDF, "report.pdf"));
+    }
+
+    @Test
+    @DisplayName("S11: Should throw ConflictException when the document to retry is not in ERROR")
+    void retry_whenDocumentIsNotInError_throwsConflictException() {
+        UUID documentId = UUID.randomUUID();
+        when(documentRepository.markProcessing(eq(documentId), any())).thenReturn(0);
+        when(documentRepository.existsById(documentId)).thenReturn(true);
+
+        Assertions.assertThrows(ConflictException.class, () -> documentServiceImplementation.retry(documentId));
+
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
+    @DisplayName("S12: Should throw NotFoundException when the document to retry does not exist")
+    void retry_whenDocumentIsNotFound_throwsNotFoundException() {
+        UUID documentId = UUID.randomUUID();
+        when(documentRepository.markProcessing(eq(documentId), any())).thenReturn(0);
+        when(documentRepository.existsById(documentId)).thenReturn(false);
+
+        Assertions.assertThrows(NotFoundException.class, () -> documentServiceImplementation.retry(documentId));
+
+        verifyNoInteractions(publisher);
     }
 
     private void stubSuccessfulUpload(UUID documentId) {

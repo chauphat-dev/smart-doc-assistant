@@ -30,7 +30,7 @@ public class IngestListener {
         } catch (TaskRejectedException e) {
             // Spring only logs exceptions thrown after a commit, so the document would stay in PROCESSING.
             log.warn("Ingest queue is full, rejected document {}", event.documentId());
-            statusService.markError(event.documentId(), "Server is busy, please upload again later");
+            statusService.markError(event.documentId(), "Server is busy, please try again later");
         }
     }
 }
