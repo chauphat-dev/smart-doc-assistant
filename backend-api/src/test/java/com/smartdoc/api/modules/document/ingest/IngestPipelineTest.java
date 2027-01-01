@@ -2,6 +2,7 @@ package com.smartdoc.api.modules.document.ingest;
 
 import com.smartdoc.api.TestcontainersConfiguration;
 import com.smartdoc.api.integration.ai.exceptions.AiPermanentException;
+import com.smartdoc.api.integration.ai.exceptions.AiTransientException;
 import com.smartdoc.api.integration.ai.records.IngestCommand;
 import com.smartdoc.api.integration.ai.records.IngestResult;
 import com.smartdoc.api.integration.ai.services.AiServiceClient;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -38,6 +40,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -144,18 +148,53 @@ class IngestPipelineTest {
         UUID rejected = upload();
 
         assertThat(find(rejected).getStatus()).isEqualTo(DocumentStatus.ERROR);
-        assertThat(find(rejected).getErrorMessage()).isEqualTo("Server is busy, please upload again later");
+        assertThat(find(rejected).getErrorMessage()).isEqualTo("Server is busy, please try again later");
         aiMayFinish.countDown();
         awaitStatus(running, DocumentStatus.READY);
         awaitStatus(queued, DocumentStatus.READY);
     }
 
-    // The timeout keeps a broken, synchronous pipeline from hanging the test: it fails instead.
+    @Test
+    @DisplayName("a failed document can be retried once, and becomes READY without the old error")
+    void retry_whenDocumentIsInError_ingestsItAgain() throws Exception {
+        when(aiServiceClient.ingest(any()))
+                .thenThrow(new AiTransientException("AI service is down"))
+                .thenAnswer(this::answerWhenAllowed);
+        UUID id = upload();
+        awaitStatus(id, DocumentStatus.ERROR);
+
+        mockMvc.perform(post("/api/v1/documents/{id}/retry", id))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("PROCESSING"))
+                .andExpect(jsonPath("$.errorMessage").isEmpty());
+        mockMvc.perform(post("/api/v1/documents/{id}/retry", id)).andExpect(status().isConflict());
+
+        aiMayFinish.countDown();
+        awaitStatus(id, DocumentStatus.READY);
+        assertThat(find(id).getErrorMessage()).isNull();
+        verify(aiServiceClient, times(2)).ingest(any());
+    }
+
+    @Test
+    @DisplayName("a READY document cannot be retried")
+    void retry_whenDocumentIsReady_returnsConflict() throws Exception {
+        when(aiServiceClient.ingest(any())).thenAnswer(call -> resultOf(call.getArgument(0)));
+        UUID id = upload();
+        awaitStatus(id, DocumentStatus.READY);
+
+        mockMvc.perform(post("/api/v1/documents/{id}/retry", id)).andExpect(status().isConflict());
+
+        assertThat(find(id).getStatus()).isEqualTo(DocumentStatus.READY);
+    }
+
     private void blockAiService() {
-        when(aiServiceClient.ingest(any())).thenAnswer(call -> {
-            aiMayFinish.await(5, TimeUnit.SECONDS);
-            return resultOf(call.getArgument(0));
-        });
+        when(aiServiceClient.ingest(any())).thenAnswer(this::answerWhenAllowed);
+    }
+
+    // The timeout keeps a broken, synchronous pipeline from hanging the test: it fails instead.
+    private IngestResult answerWhenAllowed(InvocationOnMock call) throws InterruptedException {
+        aiMayFinish.await(5, TimeUnit.SECONDS);
+        return resultOf(call.getArgument(0));
     }
 
     private static IngestResult resultOf(IngestCommand command) {

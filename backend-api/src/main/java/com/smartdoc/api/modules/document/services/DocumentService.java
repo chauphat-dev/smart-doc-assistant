@@ -20,6 +20,7 @@ public interface DocumentService {
 
     DocumentResponse upload(MultipartFile file, String title);
 
+    DocumentResponse retry(UUID id);
 
     Page<DocumentSummary> findAllByStatusAndType(DocumentType documentType, DocumentStatus documentStatus, Pageable pageable);
 

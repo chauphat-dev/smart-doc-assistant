@@ -28,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -112,6 +113,23 @@ public class DocumentServiceImplementation implements DocumentService {
                 .build());
 
         publisher.publishEvent(new DocumentUploadedEvent(document.getId(), storageKey, type, fileName));
+        return documentMapper.toDocumentResponse(document);
+    }
+
+    @Transactional
+    @Override
+    public DocumentResponse retry(UUID id) {
+        // Update before reading, so the document below is loaded with its new status.
+        if (documentRepository.markProcessing(id, LocalDateTime.now()) == 0) {
+            if (documentRepository.existsById(id)) {
+                throw new ConflictException("Only a document with ERROR status can be retried");
+            }
+            throw new NotFoundException("Document not found with id: " + id);
+        }
+
+        Document document = documentRepository.findById(id).orElseThrow();
+        publisher.publishEvent(new DocumentUploadedEvent(
+                id, document.getStorageKey(), document.getDocType(), document.getFileName()));
         return documentMapper.toDocumentResponse(document);
     }
 

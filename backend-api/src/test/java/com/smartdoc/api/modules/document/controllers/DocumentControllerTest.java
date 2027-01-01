@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 
@@ -311,4 +312,39 @@ class DocumentControllerTest {
         verifyNoInteractions(documentService);
     }
 
+    @Test
+    @DisplayName("POST /api/v1/documents/{id}/retry - 202 Accepted with the Location of the document")
+    void retryDocument_WhenInError_ShouldReturn202WithLocation() throws Exception {
+        UUID id = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        when(documentService.retry(id)).thenReturn(new DocumentResponse(
+                id, "Report", "report.pdf", DocumentType.PDF, 8L, DocumentStatus.PROCESSING, 0, null, now, now));
+
+        mockMvc.perform(post(BASE_URL + "/retry", id))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", "http://localhost/api/v1/documents/" + id))
+                .andExpect(jsonPath("$.status").value("PROCESSING"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/documents/{id}/retry - 404 Not Found if document is not found")
+    void retryDocument_WhenNotFound_ShouldReturn404ProblemDetail() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(documentService.retry(id)).thenThrow(new NotFoundException("Document not found with id: " + id));
+
+        mockMvc.perform(post(BASE_URL + "/retry", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Resource Not Found"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/documents/{id}/retry - 409 Conflict when document is not in ERROR")
+    void retryDocument_WhenConflict_ShouldReturn409ProblemDetail() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(documentService.retry(id)).thenThrow(new ConflictException("Only a document with ERROR status can be retried"));
+
+        mockMvc.perform(post(BASE_URL + "/retry", id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Only a document with ERROR status can be retried"));
+    }
 }

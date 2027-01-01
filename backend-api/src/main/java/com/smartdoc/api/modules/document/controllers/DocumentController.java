@@ -15,7 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
 
 import java.net.URI;
 import java.util.UUID;
@@ -51,8 +51,16 @@ public class DocumentController {
     public ResponseEntity<DocumentResponse> uploadDocument(
             @RequestParam("file") MultipartFile file,
             @RequestParam(required = false) String title) {
-        DocumentResponse response = documentService.upload(file, title);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+        return accepted(documentService.upload(file, title));
+    }
+
+    @PostMapping("/{id}/retry")
+    public ResponseEntity<DocumentResponse> retryDocument(@PathVariable UUID id) {
+        return accepted(documentService.retry(id));
+    }
+
+    private static ResponseEntity<DocumentResponse> accepted(DocumentResponse response) {
+        URI location = MvcUriComponentsBuilder.fromController(DocumentController.class)
                 .path("/{id}")
                 .buildAndExpand(response.id())
                 .toUri();

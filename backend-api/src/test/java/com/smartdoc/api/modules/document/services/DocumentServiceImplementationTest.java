@@ -173,6 +173,48 @@ public class DocumentServiceImplementationTest {
         Assertions.assertEquals("report.pdf", document.getValue().getTitle());
     }
 
+    @Test
+    @DisplayName("S10: Should set PROCESSING first, then read the document, then publish the event")
+    void retry_whenDocumentIsInError_updatesReadsAndPublishesInOrder() {
+        UUID documentId = UUID.randomUUID();
+        Document document = Document.builder()
+                .id(documentId).fileName("report.pdf").storageKey("storage-key").docType(DocumentType.PDF).build();
+        when(documentRepository.markProcessing(eq(documentId), any())).thenReturn(1);
+        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
+
+        documentServiceImplementation.retry(documentId);
+
+        InOrder inOrder = inOrder(documentRepository, publisher);
+        inOrder.verify(documentRepository).markProcessing(eq(documentId), any());
+        inOrder.verify(documentRepository).findById(documentId);
+        inOrder.verify(publisher).publishEvent(
+                new DocumentUploadedEvent(documentId, "storage-key", DocumentType.PDF, "report.pdf"));
+    }
+
+    @Test
+    @DisplayName("S11: Should throw ConflictException when the document to retry is not in ERROR")
+    void retry_whenDocumentIsNotInError_throwsConflictException() {
+        UUID documentId = UUID.randomUUID();
+        when(documentRepository.markProcessing(eq(documentId), any())).thenReturn(0);
+        when(documentRepository.existsById(documentId)).thenReturn(true);
+
+        Assertions.assertThrows(ConflictException.class, () -> documentServiceImplementation.retry(documentId));
+
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
+    @DisplayName("S12: Should throw NotFoundException when the document to retry does not exist")
+    void retry_whenDocumentIsNotFound_throwsNotFoundException() {
+        UUID documentId = UUID.randomUUID();
+        when(documentRepository.markProcessing(eq(documentId), any())).thenReturn(0);
+        when(documentRepository.existsById(documentId)).thenReturn(false);
+
+        Assertions.assertThrows(NotFoundException.class, () -> documentServiceImplementation.retry(documentId));
+
+        verifyNoInteractions(publisher);
+    }
+
     private void stubSuccessfulUpload(UUID documentId) {
         when(uploadValidator.validate(any(), any())).thenReturn(DocumentType.PDF);
         when(fileStorage.save(any())).thenReturn("storage-key");
