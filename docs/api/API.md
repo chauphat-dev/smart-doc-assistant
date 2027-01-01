@@ -253,7 +253,7 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 ## Known limitations
 
 - Bean-validation errors (`MethodArgumentNotValidException`) return a generic `ProblemDetail` that does not list the invalid fields; relevant once endpoints with a JSON body exist.
-- Ingestion is a stub until the Python service exists (S4): every document becomes `READY` with `chunkCount` 3, whatever it contains.
+- With the `stub` profile, no AI service is called: every document becomes `READY` with `chunkCount` 3, whatever it contains.
 - Queued ingests are kept in memory. If the app stops, unfinished documents stay in `PROCESSING`, and so cannot be deleted, until a watchdog exists (S7-B).
 
 ## Planned endpoints (not implemented)

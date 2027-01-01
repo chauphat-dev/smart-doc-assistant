@@ -14,7 +14,7 @@
 
 Chỉ để xem lịch sử, **không làm theo**: `implementation_plan.md`, `senior_mentorship_plan.md`, plan v3–v5.
 
-**Kiến trúc:** `backend-api/` (Java 25, Spring Boot 4.1.1, port 8080) → `ai-service/` (Python FastAPI, port 8000; backend chưa gọi tới, chờ S4-2) → Qdrant. Java giữ metadata trong PostgreSQL và file gốc trên disk. Client không bao giờ gọi thẳng Python.
+**Kiến trúc:** `backend-api/` (Java 25, Spring Boot 4.1.1, port 8080) → `ai-service/` (Python FastAPI, port 8000) → Qdrant. Java giữ metadata trong PostgreSQL và file gốc trên disk. Client không bao giờ gọi thẳng Python.
 
 **Lệnh:**
 
@@ -24,7 +24,8 @@ cd backend-api && ./mvnw clean test                        # toàn bộ test, c�
 cd backend-api && ./mvnw test -Dtest=DocumentControllerTest  # một class
 cd ai-service && .venv/bin/python -m pytest                # test Python, không cần mạng
 cd ai-service && .venv/bin/uvicorn app.main:app --port 8000  # cần Qdrant và ai-service/.env (mẫu: .env.example)
-cd backend-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=stub  # Swagger: localhost:8080/swagger-ui.html; cần stub tới S4-2
+cd backend-api && ./mvnw spring-boot:run                   # Swagger: localhost:8080/swagger-ui.html; cần ai-service đang chạy để ingest
+cd backend-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=stub  # không cần Python: document nào cũng READY với 3 chunk
 ```
 
 **Quy tắc khi làm task:**
