@@ -16,12 +16,12 @@ cd docker && docker compose up -d && cd ..
 cp backend-api/.env.example backend-api/.env
 
 # 3. Chạy backend
-cd backend-api && ./mvnw spring-boot:run
+cd backend-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=stub
 ```
 
 Swagger UI: http://localhost:8080/swagger-ui.html
 
-Chạy test (Postgres phải đang chạy):
+Chạy test (Docker phải đang chạy, vì test tự tạo Postgres riêng):
 
 ```bash
 cd backend-api && ./mvnw clean test
@@ -32,7 +32,7 @@ cd backend-api && ./mvnw clean test
 | Thư mục | Nội dung |
 |---|---|
 | `backend-api/` | Java 25, Spring Boot 4.1: REST API, PostgreSQL, Flyway |
-| `ai-service/spike/` | Script Python thử nghiệm RAG (Gemini + Qdrant). Service FastAPI sẽ nằm ở `ai-service/` |
+| `ai-service/` | Python 3.14, FastAPI: đọc, cắt và embed tài liệu vào Qdrant. Backend chưa gọi tới. `NOTES.md` ghi số liệu thử nghiệm RAG và contract với backend |
 | `docker/` | Docker Compose cho môi trường dev |
 | `docs/` | Yêu cầu sản phẩm, API, plan, ghi chú học |
 
