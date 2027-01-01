@@ -35,6 +35,9 @@ app:
   ingest:
     threads: 2
     queue-capacity: 50
+  cleanup:
+    threads: 1
+    queue-capacity: 100
   ai:
     base-url: ${AI_SERVICE_URL:http://localhost:8000}
     connect-timeout: 2s

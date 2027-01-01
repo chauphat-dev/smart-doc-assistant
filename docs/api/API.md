@@ -177,7 +177,7 @@ Deletes the document. Dependent rows (generated content, conversation links) are
 curl -X DELETE http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
 ```
 
-**Response `204 No Content`** — empty body.
+**Response `204 No Content`** — empty body. The document is gone from the API at this point. Its vectors and its stored file are removed right after, in the background; the client does not have to wait or call anything else.
 
 **Errors**
 
@@ -255,6 +255,7 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 - Bean-validation errors (`MethodArgumentNotValidException`) return a generic `ProblemDetail` that does not list the invalid fields; relevant once endpoints with a JSON body exist.
 - With the `stub` profile, no AI service is called: every document becomes `READY` with `chunkCount` 3, whatever it contains.
 - Queued ingests are kept in memory. If the app stops, unfinished documents stay in `PROCESSING`, and so cannot be deleted, until a watchdog exists (S7-B).
+- Cleanup after a delete is tried once. If the AI service is down or the app stops at that moment, the vectors or the file stay behind. No endpoint exposes them, and a failed attempt is logged.
 
 ## Planned endpoints (not implemented)
 

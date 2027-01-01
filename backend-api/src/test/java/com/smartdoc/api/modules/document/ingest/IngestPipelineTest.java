@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -125,9 +126,11 @@ class IngestPipelineTest {
 
         statusService.markError(id, "Took too long");
         mockMvc.perform(delete("/api/v1/documents/{id}", id)).andExpect(status().isNoContent());
+        await().untilAsserted(() -> verify(aiServiceClient).deleteVectors(id));
         aiMayFinish.countDown();
 
-        await().untilAsserted(() -> verify(aiServiceClient).deleteVectors(id));
+        // The late job may have written new vectors after that first cleanup, so it has to clean up again.
+        await().untilAsserted(() -> verify(aiServiceClient, times(2)).deleteVectors(id));
         assertThat(documentRepository.existsById(id)).isFalse();
     }
 

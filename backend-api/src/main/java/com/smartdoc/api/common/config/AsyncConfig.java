@@ -24,4 +24,17 @@ public class AsyncConfig {
         executor.setThreadNamePrefix("ingest-");
         return executor;
     }
+
+    @Bean
+    ThreadPoolTaskExecutor cleanupExecutor(
+            @Value("${app.cleanup.threads}") int threads,
+            @Value("${app.cleanup.queue-capacity}") int queueCapacity){
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(threads);
+        executor.setMaxPoolSize(threads);
+        executor.setQueueCapacity(queueCapacity);
+        executor.setThreadNamePrefix("cleanup-");
+        return executor;
+
+    }
 }

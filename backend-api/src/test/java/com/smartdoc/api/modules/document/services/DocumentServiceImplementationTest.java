@@ -7,6 +7,7 @@ import com.smartdoc.api.common.exceptions.NotFoundException;
 import com.smartdoc.api.modules.document.entities.Document;
 import com.smartdoc.api.modules.document.enums.DocumentStatus;
 import com.smartdoc.api.modules.document.enums.DocumentType;
+import com.smartdoc.api.modules.document.events.DocumentDeletedEvent;
 import com.smartdoc.api.modules.document.events.DocumentUploadedEvent;
 import com.smartdoc.api.modules.document.mappers.DocumentMapper;
 import com.smartdoc.api.modules.document.repositories.DocumentRepository;
@@ -32,6 +33,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
@@ -61,30 +63,35 @@ public class DocumentServiceImplementationTest {
     @DisplayName("S1: Should throw ConflictException when nothing was deleted but the document exists")
     void deleteById_whenDocumentIsProcessing_throwsConflictException() {
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(0);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(Optional.empty());
         when(documentRepository.existsById(documentId)).thenReturn(true);
 
         Assertions.assertThrows(ConflictException.class, () -> documentServiceImplementation.deleteById(documentId));
+
+        verifyNoInteractions(publisher);
     }
 
     @Test
     @DisplayName("S2: Should throw NotFoundException when nothing was deleted and the document does not exist")
     void deleteById_whenDocumentIsNotFound_throwsNotFoundException() {
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(0);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(Optional.empty());
         when(documentRepository.existsById(documentId)).thenReturn(false);
 
         Assertions.assertThrows(NotFoundException.class, () -> documentServiceImplementation.deleteById(documentId));
+
+        verifyNoInteractions(publisher);
     }
 
     @Test
-    @DisplayName("S3: Should finish without a second query when the document was deleted")
-    void deleteById_whenDocumentIsDeleted_doesNotQueryAgain() {
+    @DisplayName("S3: Should publish the event without a second query when the document was deleted")
+    void deleteById_whenDocumentIsDeleted_publishesEvent() {
         UUID documentId = UUID.randomUUID();
-        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(1);
+        when(documentRepository.deleteIfNotProcessing(documentId)).thenReturn(Optional.of("storage-key"));
 
-        Assertions.assertDoesNotThrow(() -> documentServiceImplementation.deleteById(documentId));
+        documentServiceImplementation.deleteById(documentId);
 
+        verify(publisher).publishEvent(new DocumentDeletedEvent(documentId, "storage-key"));
         verify(documentRepository, never()).existsById(any());
     }
 
