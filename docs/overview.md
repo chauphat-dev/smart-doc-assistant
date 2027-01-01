@@ -137,4 +137,5 @@ Sản phẩm được coi là thành công khi:
 | Tài liệu | Mô tả |
 |---------|-------|
 | [Product Requirements](product-requirements.md) | User persona chi tiết, feature priority, open questions |
-| [Implementation Plan](../implementation_plan.md) | Tech stack, architecture, sprint roadmap |
+| [Quyết định thiết kế và diagram](plans/2026-11-26-implementation-plan-v6.md) | Lý do, phương án khác, đánh đổi của D01–D35 |
+| [REST API](api/API.md) | Endpoint đang có và dự kiến |

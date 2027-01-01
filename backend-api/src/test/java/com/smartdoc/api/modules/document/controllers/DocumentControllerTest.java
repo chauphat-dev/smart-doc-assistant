@@ -1,5 +1,6 @@
 package com.smartdoc.api.modules.document.controllers;
 
+import com.smartdoc.api.common.exceptions.BadRequestException;
 import com.smartdoc.api.common.exceptions.ConflictException;
 import com.smartdoc.api.common.exceptions.NotFoundException;
 import com.smartdoc.api.common.web.GlobalExceptionHandler;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -25,11 +27,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 
@@ -247,5 +252,63 @@ class DocumentControllerTest {
         verifyNoInteractions(documentService);
     }
 
+    @Test
+    @DisplayName("GET /api/v1/documents?sort=hacker - 400 Bad Request as ProblemDetail")
+    void getDocuments_WhenSortIsNotAllowed_ShouldReturn400ProblemDetail() throws Exception {
+        when(documentService.findAllByStatusAndType(any(), any(), any(Pageable.class)))
+                .thenThrow(new BadRequestException("Cannot sort by 'hacker'"));
+
+        mockMvc.perform(get("/api/v1/documents").param("sort", "hacker"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Bad Request"))
+                .andExpect(jsonPath("$.detail").value("Cannot sort by 'hacker'"))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/documents - 405 raised by the framework is also a ProblemDetail")
+    void patchDocuments_WhenMethodIsNotSupported_ShouldReturn405ProblemDetail() throws Exception {
+        mockMvc.perform(patch("/api/v1/documents"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists("Allow"))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.title").value("Method Not Allowed"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/documents"))
+                .andExpect(jsonPath("$.timestamp").exists());
+
+        verifyNoInteractions(documentService);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/documents - 202 Accepted with Location when the upload is valid")
+    void upload_WhenFileIsValid_ShouldReturn202WithLocation() throws Exception {
+        UUID id = UUID.randomUUID();
+        MockMultipartFile file = new MockMultipartFile("file", "a.pdf", "application/pdf", "%PDF-1.7".getBytes());
+        when(documentService.upload(file, "Báo cáo")).thenReturn(new DocumentResponse(
+                id, "Báo cáo", "a.pdf", DocumentType.PDF, 8L, DocumentStatus.PROCESSING, 0, null,
+                LocalDateTime.now(), null));
+
+        mockMvc.perform(multipart("/api/v1/documents").file(file).param("title", "Báo cáo"))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", endsWith("/api/v1/documents/" + id)))
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.status").value("PROCESSING"))
+                .andExpect(jsonPath("$.storageKey").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/documents - 400 ProblemDetail when the file part is missing")
+    void upload_WhenFilePartIsMissing_ShouldReturn400ProblemDetail() throws Exception {
+        mockMvc.perform(multipart("/api/v1/documents").param("title", "Báo cáo"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.timestamp").exists());
+
+        verifyNoInteractions(documentService);
+    }
 
 }

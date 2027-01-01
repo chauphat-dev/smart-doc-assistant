@@ -2,7 +2,7 @@
 
 > **Viết cho:** em — đang làm `smart-doc-assistant` (Spring Boot + PostgreSQL + FastAPI), muốn học thêm Go, Kafka, Redis, Docker
 > **Mục tiêu:** với mỗi công nghệ, trả lời được 4 câu: *nó giải quyết vấn đề gì · hoạt động thế nào · khi nào KHÔNG nên dùng · chọn nó thì trả giá gì*
-> **Liên quan:** `docs/plans/2026-11-16-implementation-plan-v5.md` (các quyết định `D01…D35`) · `go-for-spring-developers.md` · `spring-boot-backend-va-fastapi.md` · `roadmap-swe-va-ai-engineer.md`
+> **Liên quan:** `docs/plans/2026-11-26-implementation-plan-v6.md` (các quyết định `D01…D35`) · `go-for-spring-developers.md` · `spring-boot-backend-va-fastapi.md` · `roadmap-swe-va-ai-engineer.md`
 
 **Cách dùng file này**
 

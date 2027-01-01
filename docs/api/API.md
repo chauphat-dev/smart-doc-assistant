@@ -1,11 +1,11 @@
 # Smart Doc Assistant — REST API
 
 > Source of truth: the controllers in `backend-api`. Interactive docs (springdoc): `http://localhost:8080/swagger-ui.html`.
-> Last verified against code: 2026-11-23 (branch `feature/rag-spike`).
+> Last verified: 2026-12-30, by calling the running app (`GET`, `POST` upload, error cases). `DELETE` was checked against code and tests.
 
 - **Base URL:** `http://localhost:8080/api/v1`
 - **Format:** JSON (`application/json`). All timestamps are `LocalDateTime` (ISO-8601, no timezone, e.g. `2026-11-20T09:15:30.123456`).
-- **Auth:** none yet (planned: Spring Security + JWT, plan v5 S7-C).
+- **Auth:** none yet (planned: Spring Security + JWT, after `v0.1.0`).
 - **IDs:** UUID v4 strings.
 
 ## Implemented endpoints
@@ -14,6 +14,7 @@
 |---|---|---|---|
 | GET | `/documents` | `200` | Paged list, filter by `status` / `docType` |
 | GET | `/documents/{id}` | `200` | Document detail |
+| POST | `/documents` | `202` | Upload a PDF / TXT file |
 | DELETE | `/documents/{id}` | `204` | Delete a document |
 
 ---
@@ -26,11 +27,11 @@ List documents, newest first by default.
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `status` | enum `DocumentStatus` | — | `UPLOADING`, `PROCESSING`, `READY`, `ERROR`. Omitted = no filter |
+| `status` | enum `DocumentStatus` | — | `PROCESSING`, `READY`, `ERROR`. Omitted = no filter |
 | `docType` | enum `DocumentType` | — | `PDF`, `TXT`, `NOTE`, `URL`. Omitted = no filter |
-| `page` | int | `0` | Zero-based |
-| `size` | int | `20` | Spring default; no max cap yet |
-| `sort` | `property,(asc\|desc)` | `createdAt,desc` | Repeatable. Property must be a field of the `Document` entity |
+| `page` | int | `0` | Zero-based. A non-numeric value is ignored and the default is used |
+| `size` | int | `10` | Capped at 2000 (Spring Data default). A non-numeric value is ignored and the default is used |
+| `sort` | `property,(asc\|desc)` | `createdAt,desc` | Repeatable. Property must be `createdAt` or `title`; anything else returns `400` |
 
 Filters combine with AND.
 
@@ -75,7 +76,8 @@ Clients should rely only on `content`, `totalElements`, `totalPages`, `number`, 
 
 | Status | When |
 |---|---|
-| `400` | `status` / `docType` is not a valid enum value, or `page` / `size` is not a number |
+| `400` | `status` / `docType` is not a valid enum value |
+| `400` | `sort` uses a property other than `createdAt` or `title` |
 
 ---
 
@@ -115,9 +117,59 @@ curl http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
 
 ---
 
+### POST `/documents`
+
+Uploads a file. The response comes back before the file is ingested, so the status is `PROCESSING`; poll `GET /documents/{id}` until it is `READY` or `ERROR`. If the ingest queue is full, the upload still returns `202`, but the document is already `ERROR` when you poll it.
+
+**Form fields** (`multipart/form-data`)
+
+| Name | Required | Notes |
+|---|---|---|
+| `file` | yes | `.pdf` or `.txt`, not empty, at most 20MB. File name at most 255 characters |
+| `title` | no | At most 255 characters. Missing or blank = the file name is used |
+
+The type is decided by the extension and the content (a PDF must start with `%PDF-`, a TXT must be UTF-8 without NUL characters). The part's `Content-Type` is ignored.
+
+**Request**
+
+```bash
+curl -i -F file=@report.pdf -F 'title=Báo cáo tài chính Q3' http://localhost:8080/api/v1/documents
+```
+
+**Response `202 Accepted`** — `DocumentResponse`, with a `Location` header pointing to the new document:
+
+```
+Location: http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90
+```
+
+```json
+{
+  "id": "3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90",
+  "title": "Báo cáo tài chính Q3",
+  "fileName": "report.pdf",
+  "docType": "PDF",
+  "fileSize": 1048576,
+  "status": "PROCESSING",
+  "chunkCount": 0,
+  "errorMessage": null,
+  "createdAt": "2026-12-30T09:15:30.123456",
+  "updatedAt": "2026-12-30T09:15:30.123456"
+}
+```
+
+**Errors**
+
+| Status | When |
+|---|---|
+| `400` | `file` is missing or empty, its type is not supported, its content does not match its type, or a name is too long |
+| `413` | The file is larger than 20MB |
+| `415` | The request is not `multipart/form-data` |
+
+---
+
 ### DELETE `/documents/{id}`
 
-Deletes the document. Dependent rows (chunks, generated content, conversation links) are removed by the DB foreign keys' `ON DELETE CASCADE`.
+Deletes the document. Dependent rows (generated content, conversation links) are removed by the DB foreign keys' `ON DELETE CASCADE`.
 
 **Request**
 
@@ -135,7 +187,7 @@ curl -X DELETE http://localhost:8080/api/v1/documents/3f2b8c1e-5a7d-4e0b-9c43-1d
 | `404` | No document with that id |
 | `409` | Document is in `PROCESSING` status (being ingested) — retry after it reaches `READY` or `ERROR` |
 
-Deleting a document in `UPLOADING`, `READY` or `ERROR` status is allowed.
+Deleting a document in `READY` or `ERROR` status is allowed.
 
 ---
 
@@ -161,16 +213,18 @@ All fields of `DocumentSummary`, plus:
 
 | Field | Type | Notes |
 |---|---|---|
-| `errorMessage` | string \| null | Set when `status = ERROR` |
+| `errorMessage` | string \| null | Set when `status = ERROR`. Either the reason the file cannot be processed, or one of: `AI service is temporarily unavailable`, `Server is busy, please upload again later`, `Unexpected error while processing the document` |
 
-The entity's `filePath`, `contentType` and `sourceUrl` are intentionally not exposed.
+The entity's `storageKey`, `contentType` and `sourceUrl` are intentionally not exposed.
 
 ### DocumentStatus lifecycle
 
 ```
-UPLOADING → PROCESSING → READY
-                  └────→ ERROR
+PROCESSING → READY
+    └──────→ ERROR
 ```
+
+There is no "uploading" status: the file is stored before the row is inserted as `PROCESSING`.
 
 ## Error format
 
@@ -178,7 +232,6 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 
 ```json
 {
-  "type": "about:blank",
   "title": "Resource Not Found",
   "status": 404,
   "detail": "Document not found with id: 3f2b8c1e-5a7d-4e0b-9c43-1d2e6f7a8b90",
@@ -189,17 +242,19 @@ Errors use RFC 9457 `application/problem+json` (Spring `ProblemDetail`):
 
 | Status | `title` | Trigger |
 |---|---|---|
-| `400` | `Method Argument Type Mismatch` | Path/query value cannot be converted (bad UUID, bad enum, non-numeric page). `detail`: `Invalid value '<v>' for parameter '<name>'` |
+| `400` | `Method Argument Type Mismatch` | Path/query value cannot be converted (bad UUID, bad enum). `detail`: `Invalid value '<v>' for parameter '<name>'` |
+| `400` | `Bad Request` | The request breaks an API rule, e.g. an invalid upload or sorting by a field that is not allowed. `detail` says which |
 | `404` | `Resource Not Found` | Document does not exist |
 | `409` | `Resource Conflict` | Delete blocked while `PROCESSING` |
+| other `4xx` | HTTP reason phrase, e.g. `Method Not Allowed` | Raised by Spring itself (missing form part, unsupported method, file too large, unsupported media type, unknown path) |
 
-`timestamp` is a UTC `Instant` (ends in `Z`), unlike the `LocalDateTime` fields above.
+`type` is left out of the body because it is always `about:blank`. `timestamp` is a UTC `Instant` (ends in `Z`), unlike the `LocalDateTime` fields above.
 
 ## Known limitations
 
-- `sort` is not validated. An unknown property is not handled by `GlobalExceptionHandler` and is likely to surface as a `500` rather than a `400` (not yet verified). `size` has no upper bound.
-- Bean-validation errors (`MethodArgumentNotValidException`) have no handler yet; relevant once POST endpoints exist.
-- No create/upload endpoint yet, so documents can only be created by inserting rows directly.
+- Bean-validation errors (`MethodArgumentNotValidException`) return a generic `ProblemDetail` that does not list the invalid fields; relevant once endpoints with a JSON body exist.
+- Ingestion is a stub until the Python service exists (S4): every document becomes `READY` with `chunkCount` 3, whatever it contains.
+- Queued ingests are kept in memory. If the app stops, unfinished documents stay in `PROCESSING`, and so cannot be deleted, until a watchdog exists (S7-B).
 
 ## Planned endpoints (not implemented)
 
@@ -207,10 +262,12 @@ From the use-case docs in `docs/features/`; paths and shapes may change.
 
 | Method | Path | Use case |
 |---|---|---|
-| POST | `/documents` | UC-01/02 upload PDF / TXT |
+| POST | `/documents/{id}/retry` | UC-06 re-ingest a document in `ERROR` (not decided yet) |
 | POST | `/documents/notes` | UC-04 add note |
 | POST | `/documents/{id}/generate` | UC-11–14 summarize, quiz, cheat sheet, flashcards |
 | GET | `/documents/{id}/contents` | Generated content for a document |
 | POST | `/conversations` | UC-08 create conversation |
-| GET | `/conversations` | UC-10 chat history |
+| GET | `/conversations` | UC-10 list conversations |
+| GET | `/conversations/{id}/messages` | UC-10 message history |
+| DELETE | `/conversations/{id}` | UC-10 delete a conversation, documents stay |
 | POST | `/conversations/{id}/messages` | UC-09 chat Q&A (streaming) |

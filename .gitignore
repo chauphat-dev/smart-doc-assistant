@@ -352,6 +352,7 @@ pyrightconfig.json
 .mimosa/
 
 # App data (upload storage, Sprint 2)
-storage/
+/storage/
+/backend-api/storage/
 # Personal progress tracker (local only)
 /progress.md

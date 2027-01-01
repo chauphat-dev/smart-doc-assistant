@@ -10,7 +10,8 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18+ lưu dữ liệu ở /var/lib/postgresql/18/docker. Mount vào .../data thì container mới sẽ không khởi động.
+      - postgres_data:/var/lib/postgresql
 
   qdrant:
     image: qdrant/qdrant:v1.19.1

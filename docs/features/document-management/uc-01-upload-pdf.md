@@ -17,7 +17,7 @@ Người dùng
 1. User nhấn "Upload" hoặc kéo thả file vào vùng upload
 2. Hệ thống validate: đúng định dạng PDF, kích thước ≤ 20MB
 3. Hệ thống hiển thị tên file và progress indicator
-4. Hệ thống nhận file, trả về ngay status **UPLOADING → PROCESSING**
+4. Hệ thống nhận file, trả về ngay `202` với status **PROCESSING** (D18). Lúc file đang tải lên, progress do trình duyệt tự tính
 5. Hệ thống xử lý nền: parse → chunk → tạo embeddings → lưu vector
 6. Status tự động cập nhật thành **READY**
 7. Document xuất hiện trong danh sách với badge "Ready"
@@ -32,7 +32,7 @@ Người dùng
 | Sai định dạng (không phải PDF) | Báo lỗi "Chỉ hỗ trợ PDF và TXT" |
 | PDF bị password protect | Status → ERROR, message "Không đọc được file. Vui lòng kiểm tra lại." |
 | PDF bị corrupt | Status → ERROR, message tương tự |
-| AI service timeout (> 30s) | Status → ERROR, message "Xử lý thất bại, thử lại sau" |
+| AI service timeout (cấu hình được, mặc định 5 phút) | Status → ERROR, message "Xử lý thất bại, thử lại sau" |
 | Mất kết nối giữa chừng | Báo lỗi kết nối, cho phép retry |
 
 ---

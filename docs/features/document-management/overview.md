@@ -23,14 +23,13 @@ Người dùng có thể đưa tài liệu vào hệ thống dưới nhiều d�
 ## Document Status Flow
 
 ```
-UPLOADING → PROCESSING → READY
-                      ↘ ERROR
+PROCESSING → READY
+          ↘ ERROR
 ```
 
 | Status | Mô tả |
 |--------|-------|
-| UPLOADING | Đang nhận file từ user |
-| PROCESSING | Đang parse, chunk, embed |
+| PROCESSING | Server đã nhận và lưu file, đang parse, chunk, embed |
 | READY | Sẵn sàng để chat |
 | ERROR | Xử lý thất bại |
 
